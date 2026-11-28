@@ -1,0 +1,14 @@
+{
+	"name" : "itemsProcessor",
+	"iterableObject": "context[items]",
+	"loopResult": "context[results]",
+	"functions": [
+		{
+			"name" : "itemChecker",
+			"method": "#service::failOnSecondItem"
+		},{
+			"name" : "itemCopier",
+			"method": "#service::copyCurrentIteratedObject"
+		}
+	]
+}

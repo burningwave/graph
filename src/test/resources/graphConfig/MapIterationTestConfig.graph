@@ -1,0 +1,11 @@
+{
+	"name" : "mapIterator",
+	"iterableObject": "context[map]",
+	"loopResult": "context[results]",
+	"functions": [
+		{
+			"name" : "itemCopier",
+			"method": "#service::copyCurrentIteratedObject"
+		}
+	]
+}

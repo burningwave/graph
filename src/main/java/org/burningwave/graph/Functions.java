@@ -253,9 +253,10 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 	 * ({@link Config#getLoopResult()}), it first stores in the context an array with an element for each item. After
 	 * each function, the directive {@link ControllableContext.Directive.Functions#STOP_PROCESSING} for this group stops
 	 * the functions of the current item; after each item, the directive
-	 * {@link ControllableContext.Directive.Functions.ForCollection#STOP_ITERATION} stops the iteration. This group does
-	 * not handle the exceptions of its functions: an exception stops the iteration and is thrown by
-	 * {@link #executeOn(Object)}.
+	 * {@link ControllableContext.Directive.Functions.ForCollection#STOP_ITERATION} stops the iteration. If a function
+	 * throws an exception, this group logs it, stores in the context its directives for exceptions
+	 * ({@link Config#getOnException()}) and goes on with the next item, without executing the next functions of the
+	 * current one.
 	 *
 	 * @param <T> the type of the items
 	 */
@@ -324,7 +325,12 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 			AtomicInteger counter = new AtomicInteger(0);
 			algorithmsSupplier.iterableObjectStreamRetriever.apply(context).filter(item -> {
 				final int idx = counter.getAndIncrement();
-				executeOnItem(context, (T) item, idx);
+				try {
+					executeOnItem(context, (T) item, idx);
+				} catch (Throwable exc) {
+					logError("Exception occurred", exc);
+					castContext(context).putAllDirectives(onException);
+				}
 				return context.containsOneOf(getName(), Directive.Functions.ForCollection.STOP_ITERATION);
 			}).findFirst().ifPresent(functionWrapper -> {
 				context.removeDirective(getName(), Directive.Functions.ForCollection.STOP_ITERATION);
@@ -390,9 +396,9 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 					Optional.ofNullable(loopResultContextKey).map((oCDk) ->
 						(Object[])retrieve(context, oCDk)
 					).orElse(null),
-					!(iterableObject instanceof Map)? objects[1] : ((Map<?,?>)iterableObject).get(objects[1]),
+					!(iterableObject instanceof Map)? objects[1] : ((Map.Entry<?,?>)objects[1]).getValue(),
 					(Integer)objects[2],
-					!(iterableObject instanceof Map)? (Integer)objects[2] : objects[1]
+					!(iterableObject instanceof Map)? (Integer)objects[2] : ((Map.Entry<?,?>)objects[1]).getKey()
 				);
 				return clonedContext;
 			};

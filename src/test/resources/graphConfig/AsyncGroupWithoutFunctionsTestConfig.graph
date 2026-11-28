@@ -1,0 +1,9 @@
+{
+	"name" : "main",
+	"functions": [
+		{
+			"name" : "emptyAsyncGroup",
+			"async": true
+		}
+	]
+}

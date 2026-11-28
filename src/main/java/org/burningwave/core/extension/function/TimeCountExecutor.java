@@ -28,7 +28,6 @@
  */
 package org.burningwave.core.extension.function;
 
-import static org.burningwave.core.assembler.StaticComponentContainer.Driver;
 import static org.burningwave.core.assembler.StaticComponentContainer.ManagedLoggerRepository;
 
 import org.burningwave.core.function.Executor;
@@ -180,26 +179,28 @@ public interface TimeCountExecutor {
 	}
 
 	/**
-	 * Executes code that returns a value, executing it again when it throws an exception, and does not log the time.
-	 * With a number of attempts greater than one, the first exception is thrown even though it is not declared; with
-	 * one attempt or less, the code is executed again until it returns a value.
+	 * Executes code that returns a value up to a number of times, until it ends without exceptions, and logs the time
+	 * of all the attempts: the exception of the last attempt is thrown even though it is not declared.
 	 *
 	 * @param <T> the type of the value
 	 * @param <E> the type of the exception that the code can throw
 	 * @param supplier the code to execute
-	 * @param attemptsNumber the number of attempts
+	 * @param attemptsNumber the maximum number of attempts
 	 * @return the value returned by the code
 	 */
 	static <T, E extends Throwable> T get(ThrowingSupplier<T, ? extends E> supplier, int attemptsNumber) {
-		while (true) {
-			try {
-				return supplier.get();
-			} catch (Throwable exc) {
-				if (attemptsNumber > 1) {
-					Driver.throwException(exc);
-				}
-			}
-			--attemptsNumber;
+		long initialTime = System.currentTimeMillis();
+		try {
+			return Executor.get(supplier, attemptsNumber);
+		} finally {
+			ManagedLoggerRepository.logInfo(
+				TimeCountExecutor.class::getName,
+				"{} - Elapsed time: {}",
+				supplier,
+				getFormattedDifferenceOfMillis(
+					System.currentTimeMillis(), initialTime
+				)
+			);
 		}
 	}
 	

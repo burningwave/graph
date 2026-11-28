@@ -44,8 +44,7 @@ public interface IterableObjectSupport {
 
 	/**
 	 * Returns the item of the current iteration: an element of the collection or of the array over which the group
-	 * iterates. For a map, whose items are its entries, it returns the value that {@link java.util.Map#get(Object)}
-	 * returns for the entry.
+	 * iterates or, for a map, the value of the current entry.
 	 *
 	 * @param <T> the type of the item
 	 * @return the item, or {@code null} outside an iteration
@@ -65,8 +64,8 @@ public interface IterableObjectSupport {
 	 * Returns the result of the current iteration, set by {@link #setCurrentIterationResult(Object)}.
 	 *
 	 * @param <T> the type of the result
-	 * @return the result, or {@code null} outside an iteration or if it is not set
-	 * @throws NullPointerException if the group does not store the results
+	 * @return the result, or {@code null} outside an iteration, if the group does not store the results or if the
+	 * result is not set
 	 */
 	public <T> T getCurrentIterationResult();
 

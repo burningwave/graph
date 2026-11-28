@@ -99,18 +99,17 @@ public class ParallelTasksManager implements Component {
 	}
 
 	/**
-	 * Waits for the end of the tasks executed until now. The futures of the ended tasks are not removed: the manager
-	 * keeps them until it is closed.
+	 * Waits for the end of the tasks executed until now and removes their futures.
 	 */
 	public void waitForTasksEnding() {
 		Iterator<CompletableFuture<Void>> iterator = tasks.iterator();
-		Collection<CompletableFuture<Void>> tasks = new ArrayList<>();
+		Collection<CompletableFuture<Void>> endedTasks = new ArrayList<>();
 		while (iterator.hasNext()) {
 			CompletableFuture<Void> task= iterator.next();
 			task.join();
-			tasks.add(task);
+			endedTasks.add(task);
 		}
-		tasks.removeAll(tasks);
+		tasks.removeAll(endedTasks);
 	}
 
 	@Override

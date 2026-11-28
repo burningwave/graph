@@ -136,15 +136,34 @@ public class Mutex<K, V> implements Component {
 			 * @throws InterruptedException if the thread is interrupted while it waits
 			 */
 			public V waitFor(O operation, K key, Predicate<V> predicate, int... timeout) throws InterruptedException {
+				return waitFor(operation, key, predicate, predicate, timeout);
+			}
+
+			/**
+			 * Waits for an operation on a key: if the current value of the key satisfies a condition, this method
+			 * returns at once, otherwise it waits until {@link #unlockMutexes(Object, Object, Object)} is called for
+			 * the operation and the key with a value that satisfies the predicate, or until the timeout expires. For
+			 * example, a wait for the removal of a key can return at once if the key has no value.
+			 *
+			 * @param operation the operation
+			 * @param key the key
+			 * @param condition the condition, tested on the current value of the key
+			 * @param predicate the predicate, tested on the value involved in each operation
+			 * @param timeout the maximum time to wait, in milliseconds, as the only element, or none to wait without a
+			 * limit
+			 * @return the current value of the key when the wait ends
+			 * @throws InterruptedException if the thread is interrupted while it waits
+			 */
+			public V waitFor(O operation, K key, Predicate<V> condition, Predicate<V> predicate, int... timeout) throws InterruptedException {
 				V toRet = valueRetriever.apply(key);
-				if (predicate.test(toRet)) {
+				if (condition.test(toRet)) {
 					return toRet;
 				}
 
 				Mutex<K, V> mutex = addMutexFor(operation, key, predicate);
 				synchronized (mutex) {
 					toRet = valueRetriever.apply(key);
-					if (predicate.test(toRet)) {
+					if (condition.test(toRet)) {
 						return toRet;
 					}
 					if (timeout != null && timeout.length > 0) {
@@ -193,8 +212,8 @@ public class Mutex<K, V> implements Component {
 
 
 			/**
-			 * Notifies an operation on a key: it wakes the threads that wait on the first mutex of the operation for
-			 * the key whose predicate the value satisfies.
+			 * Notifies an operation on a key: it wakes the threads that wait on the mutexes of the operation for the
+			 * key whose predicate the value satisfies.
 			 *
 			 * @param operation the operation
 			 * @param key the key
@@ -208,7 +227,6 @@ public class Mutex<K, V> implements Component {
 							synchronized (mutex) {
 								mutex.notifyAll();
 							}
-							break;
 						}
 					}
 				}

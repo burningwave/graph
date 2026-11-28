@@ -1,0 +1,20 @@
+{
+	"name" : "itemsProcessor",
+	"iterableObject": "context[items]",
+	"loopResult": "context[results]",
+	"onException": [
+		{
+			"directive": "STOP_ITERATION",
+			"targets": ["itemsProcessor"]
+		}
+	],
+	"functions": [
+		{
+			"name" : "itemChecker",
+			"method": "#service::failOnSecondItem"
+		},{
+			"name" : "itemCopier",
+			"method": "#service::copyCurrentIteratedObject"
+		}
+	]
+}

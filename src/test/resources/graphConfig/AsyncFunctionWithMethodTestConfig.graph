@@ -1,0 +1,10 @@
+{
+	"name" : "main",
+	"functions": [
+		{
+			"name" : "asyncFunction",
+			"async": true,
+			"method": "#service::copyCurrentIteratedObject"
+		}
+	]
+}

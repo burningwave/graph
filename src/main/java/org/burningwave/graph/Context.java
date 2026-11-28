@@ -90,8 +90,9 @@ public interface Context extends
 
 	/**
 	 * Stores a value with a key and notifies the threads that wait for it
-	 * ({@link ListenableContext#waitForPut(Object, java.util.function.Predicate, int...)}). A {@code null} value is not
-	 * stored: the key keeps the value that it has, if any.
+	 * ({@link ListenableContext#waitForPut(Object, java.util.function.Predicate, int...)}). A {@code null} value
+	 * removes the key, and also notifies the threads that wait for the removal
+	 * ({@link ListenableContext#waitForRemove(Object, java.util.function.Predicate, int...)}).
 	 *
 	 * @param <K> the type of the key
 	 * @param <V> the type of the value
@@ -156,7 +157,7 @@ public interface Context extends
 		 */
 		private Integer index;
 		/**
-		 * The key of the current item: its index or, for a map, the item itself.
+		 * The key of the current item: its index or, for a map, the key of the entry.
 		 */
 		private Object currentIteratedObjectKey;
 
@@ -249,7 +250,7 @@ public interface Context extends
 					if (value != null) {
 						val = super.put(key, value);
 					} else {
-						val = super.remove(key, value);
+						val = remove(key);
 					}
 					mutexManager.unlockMutexes(Operation.PUT, key, value);
 					return val;
@@ -360,9 +361,10 @@ public interface Context extends
 				Objects.requireNonNull(
 					iterationContext,
 					"setCurrentIterationResult calling failed cause " + getClass() + " not contains currentIterationContext"
-				),
+				).getLoopResult(),
 				"setCurrentIterationResult calling failed cause " + getClass() + " not contains currentIterationContext.loopResult"
-			).setCurrentIterationResult(obj);
+			);
+			iterationContext.setCurrentIterationResult(obj);
 		}
 
 
@@ -370,6 +372,7 @@ public interface Context extends
 
 		public <T> T getCurrentIterationResult() {
 			return (T)Optional.ofNullable(iterationContext)
+				.filter((iterationContext) -> iterationContext.getLoopResult() != null)
 				.map((iterationContext) -> iterationContext.getCurrentIterationResult()).orElse(null);
 		}
 
@@ -513,14 +516,14 @@ public interface Context extends
 
 		@Override
 		public <V> V waitForPut(Object key, Predicate<V> predicate, int... timeout) throws InterruptedException {
-			return (V)mutexManager.waitFor(Operation.PUT, key, (Predicate<Object>)predicate);
+			return (V)mutexManager.waitFor(Operation.PUT, key, (Predicate<Object>)predicate, timeout);
 		}
 
 
 		@Override
 
 		public <V> V waitForRemove(Object key, Predicate<V> predicate, int... timeout) throws InterruptedException {
-			return (V)mutexManager.waitFor(Operation.REMOVE, key, (Predicate<Object>)predicate);
+			return (V)mutexManager.waitFor(Operation.REMOVE, key, Objects::isNull, (Predicate<Object>)predicate, timeout);
 		}
 	}
 }

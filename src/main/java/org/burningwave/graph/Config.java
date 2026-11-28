@@ -161,10 +161,10 @@ public class Config implements Serializable {
 	/**
 	 * Returns the number of threads that execute this group, if it is asynchronous: a number or {@code auto}. When
 	 * {@link Config.Factory#build(String)} reads the configuration, it replaces {@code auto}, and a missing value, with
-	 * a number computed for each asynchronous group: if the parent group is asynchronous and iterates over an object,
-	 * the number of threads of the parent multiplied by the number of functions of this group, plus one; otherwise, for
-	 * a group that iterates over an object, the number of available processors; otherwise the number of functions of
-	 * this group.
+	 * a number computed for each asynchronous group that has functions: if the parent group is asynchronous and
+	 * iterates over an object, the number of threads of the parent multiplied by the number of functions of this group,
+	 * plus one; otherwise, for a group that iterates over an object, the number of available processors; otherwise the
+	 * number of functions of this group.
 	 *
 	 * @return the number of threads, {@code auto} or {@code null}
 	 */
@@ -214,7 +214,7 @@ public class Config implements Serializable {
 	 * the value stored in the context with the key {@code persons}, and {@code context.currentIteratedObject} is the
 	 * item of the current iteration of the parent group; {@link Config.Factory#build(String)} rewrites these paths into
 	 * the ones that are read from the context, {@code container[persons]} and {@code currentIteratedObject}. A map can
-	 * be set too, but its items are its entries: see {@link IterableObjectSupport#getCurrentIteratedObject()}.
+	 * be set too: its items are the values of its entries.
 	 *
 	 * @return the path, or {@code null} if the group does not iterate
 	 */
@@ -385,12 +385,26 @@ public class Config implements Serializable {
 		/**
 		 * Creates a factory.
 		 *
+		 * @param pathHelper the path helper, which finds the files in the class paths
+		 * @param objectMapper the object mapper, which reads the JSON
+		 * @return the new factory
+		 */
+		public static Factory create(PathHelper pathHelper, ObjectMapper objectMapper) {
+			return new Factory(pathHelper, Validator.create(), objectMapper);
+		}
+
+		/**
+		 * Creates a factory.
+		 *
 		 * @param stringHelper not used
 		 * @param pathHelper the path helper, which finds the files in the class paths
 		 * @param configValidator the validator of the configurations, a type of this package
 		 * @param objectMapper the object mapper, which reads the JSON
 		 * @return the new factory
+		 * @deprecated the type of the validator is not public, so outside this package no validator can be passed: use
+		 * {@link #create(PathHelper, ObjectMapper)}
 		 */
+		@Deprecated
 		public static Factory create(Strings stringHelper, PathHelper pathHelper, Validator configValidator, ObjectMapper objectMapper) {
 			return new Factory(pathHelper, configValidator, objectMapper);
 		}
@@ -418,7 +432,7 @@ public class Config implements Serializable {
 		 * Reads a configuration from a JSON file, found among the resources of the class paths
 		 * ({@link PathHelper#getAbsolutePathOfResource(String)}), and prepares it: for each group, it rewrites the
 		 * paths of {@link Config#getIterableObject()} and {@link Config#getLoopResult()} and, if the group is
-		 * asynchronous, it computes the number of threads when it is missing or {@code auto}, see
+		 * asynchronous and has functions, it computes the number of threads when it is missing or {@code auto}, see
 		 * {@link Config#getThreadsNumber()}. Then it checks that {@code threadsNumber} is set only in asynchronous
 		 * groups, that {@code loopResult} is set only with {@code iterableObject}, and that a function with
 		 * {@code method} has neither {@code functions} nor {@code async}: if a check fails, it throws a
@@ -464,7 +478,7 @@ public class Config implements Serializable {
 					config.setLoopResult(config.getLoopResult().replace("context[", "container["));
 				}
 			}
-			if (config.isAsync() && isThreadNumberAutoSet(config)) {
+			if (config.isAsync() && config.getFunctions() != null && isThreadNumberAutoSet(config)) {
 				config.setThreadsNumber(
 					Integer.toString(computeThreadsNumber(config))
 				);
@@ -514,22 +528,22 @@ public class Config implements Serializable {
 			List<Constraint.Violation> constraintViolations = new ArrayList<>();
 			if (!config.isAsync() && Strings.isNotEmpty(config.getThreadsNumber())) {
 				constraintViolations.add(
-					Violation.create("\"threadsNumber\" property must be null when \"async\" property is true (" + config.getName() + ")")
+					Violation.create("\"threadsNumber\" property must be null when \"async\" property is false (" + config.getName() + ")")
 				);
 			}
 			if (Strings.isEmpty(config.getIterableObject()) && Strings.isNotEmpty(config.getLoopResult())) {
 				constraintViolations.add(
-					Violation.create("\"inputCollection\" property must be valorized when \"loopResult\" property is valorized (" + config.getName() + ")")
+					Violation.create("\"iterableObject\" property must be valorized when \"loopResult\" property is valorized (" + config.getName() + ")")
 				);
 			}
 			if (Strings.isNotEmpty(config.getMethod()) && config.getFunctions() != null) {
 				constraintViolations.add(
-					Violation.create("\"functions\" array property must be null when \"method\" property is valorized " + config.getName() + ")")
+					Violation.create("\"functions\" array property must be null when \"method\" property is valorized (" + config.getName() + ")")
 				);
 			}
 			if (Strings.isNotEmpty(config.getMethod()) && config.isAsync()) {
 				constraintViolations.add(
-					Violation.create("\"async\" array property must be false or null when \"method\" property is valorized " + config.getName() + ")")
+					Violation.create("\"async\" property must be false or null when \"method\" property is valorized (" + config.getName() + ")")
 				);
 			}
 			return constraintViolations;
