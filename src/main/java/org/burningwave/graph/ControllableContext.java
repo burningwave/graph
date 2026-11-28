@@ -28,19 +28,65 @@
  */
 package org.burningwave.graph;
 
+/**
+ * The directives of a context, which control the execution of the groups of functions. A directive is stored for the
+ * name of the group that it targets, replacing the one stored before, and the group reads it after each function. A
+ * function can store a directive, for example to stop its group, and a group stores the directives of its configuration
+ * when one of its functions throws an exception ({@link Config#getOnException()}).
+ */
 public interface ControllableContext {
 
+	/**
+	 * Returns whether the directive stored for a group is one of the given ones.
+	 *
+	 * @param name the name of the group
+	 * @param directives the directives
+	 * @return {@code true} if the directive stored for the group is one of them
+	 */
 	public boolean containsOneOf(String name, Directive... directives);
 
+	/**
+	 * Stores a directive for a group, replacing the one stored before.
+	 *
+	 * @param groupName the name of the group
+	 * @param directive the directive
+	 * @return this context
+	 */
 	public Context putDirective(String groupName, Directive directive);
 
+	/**
+	 * Removes the directive stored for a group, if it is the given one.
+	 *
+	 * @param groupName the name of the group
+	 * @param directive the directive
+	 * @return this context
+	 */
 	public Context removeDirective(String groupName, Directive directive);
 
+	/**
+	 * A directive for a group of functions.
+	 */
 	public interface Directive {
+		/**
+		 * Returns the name of the directive, which the configurations use ({@link Config.OnException#getDirective()}).
+		 *
+		 * @return the name
+		 */
 		public String getName();
 
+		/**
+		 * The directives for any group of functions.
+		 */
 		public enum Functions implements Directive {
+			/**
+			 * Lets the group go on: no group checks it, but storing it replaces the directive stored before for the
+			 * group.
+			 */
 			CONTINUE_PROCESSING,
+			/**
+			 * Stops the group, which does not start its next functions, and is removed when the group stops. A group
+			 * that iterates over an object stops only the functions of the current iteration.
+			 */
 			STOP_PROCESSING;
 
 			@Override
@@ -48,7 +94,14 @@ public interface ControllableContext {
 				return this.name();
 			}
 
+			/**
+			 * The directives for a group that iterates over an object.
+			 */
 			public enum ForCollection implements Directive {
+				/**
+				 * Stops the iteration of the group, which does not start the iterations over the next items, and is
+				 * removed when the group stops.
+				 */
 				STOP_ITERATION();
 
 				@Override

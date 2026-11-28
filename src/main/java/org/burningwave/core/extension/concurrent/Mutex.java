@@ -38,6 +38,13 @@ import java.util.function.Predicate;
 
 import org.burningwave.core.Component;
 
+/**
+ * An object on which the threads wait for a change of the value of a key, together with the predicate that the new
+ * value must satisfy: it is created by {@link Mutex.Manager.ForMap}.
+ *
+ * @param <K> the type of the key
+ * @param <V> the type of the value
+ */
 public class Mutex<K, V> implements Component {
 	private K key;
 	private Predicate<V> predicate;
@@ -53,10 +60,20 @@ public class Mutex<K, V> implements Component {
 	}
 
 
+	/**
+	 * Returns the key whose change is awaited.
+	 *
+	 * @return the key
+	 */
 	public K getKey() {
 		return key;
 	}
 
+	/**
+	 * Returns the predicate that the new value must satisfy.
+	 *
+	 * @return the predicate
+	 */
 	public Predicate<V> getPredicate() {
 		return predicate;
 	}
@@ -68,8 +85,20 @@ public class Mutex<K, V> implements Component {
 	}
 
 
+	/**
+	 * The base class of the managers of the threads that wait for the changes of values.
+	 */
 	public static abstract class Manager implements Component {
 
+		/**
+		 * The manager of the threads that wait for the changes of the values of a map, used by the contexts of the
+		 * graphs: each change is an operation, such as the storing of a value or the removal of a key, and the threads
+		 * wait on a {@link Mutex} for the key and the predicate.
+		 *
+		 * @param <O> the type of the operations
+		 * @param <K> the type of the keys
+		 * @param <V> the type of the values
+		 */
 		public static class ForMap<O, K, V> extends Manager  {
 
 			private Map<O, Set<Mutex<K, V>>> mutexes;
@@ -80,10 +109,32 @@ public class Mutex<K, V> implements Component {
 				this.valueRetriever = valueRetriever;
 			}
 
+			/**
+			 * Creates a manager.
+			 *
+			 * @param <O> the type of the operations
+			 * @param <K> the type of the keys
+			 * @param <V> the type of the values
+			 * @param valueRetriever the function that returns the current value of a key
+			 * @return the new manager
+			 */
 			public static <O, K, V> ForMap<O, K, V> create(Function<K, V> valueRetriever) {
 				return new ForMap<>(valueRetriever);
 			}
 
+			/**
+			 * Waits for an operation on a key: if the current value of the key satisfies the predicate, this method
+			 * returns at once, otherwise it waits until {@link #unlockMutexes(Object, Object, Object)} is called for
+			 * the operation and the key with a value that satisfies the predicate, or until the timeout expires.
+			 *
+			 * @param operation the operation
+			 * @param key the key
+			 * @param predicate the predicate
+			 * @param timeout the maximum time to wait, in milliseconds, as the only element, or none to wait without a
+			 * limit
+			 * @return the current value of the key when the wait ends
+			 * @throws InterruptedException if the thread is interrupted while it waits
+			 */
 			public V waitFor(O operation, K key, Predicate<V> predicate, int... timeout) throws InterruptedException {
 				V toRet = valueRetriever.apply(key);
 				if (predicate.test(toRet)) {
@@ -106,6 +157,15 @@ public class Mutex<K, V> implements Component {
 			}
 
 
+			/**
+			 * Returns the mutex of an operation for a key and a predicate, creating it if there is none: two waits
+			 * share the mutex only if they use the same instance of the predicate.
+			 *
+			 * @param operation the operation
+			 * @param key the key
+			 * @param predicate the predicate
+			 * @return the mutex
+			 */
 			public Mutex<K, V> addMutexFor(O operation, K key, Predicate<V> predicate) {
 				Set<Mutex<K, V>> mutexes = getMutexes(operation);
 				return mutexes.stream().filter(mutex ->
@@ -117,6 +177,12 @@ public class Mutex<K, V> implements Component {
 				});
 			}
 
+			/**
+			 * Returns the mutexes of an operation, creating their set if there is none.
+			 *
+			 * @param operation the operation
+			 * @return the mutexes
+			 */
 			public Set<Mutex<K, V>> getMutexes(O operation) {
 				return Optional.ofNullable(mutexes.get(operation)).orElseGet(() -> {
 					Set<Mutex<K, V>> mutexes = ConcurrentHashMap.newKeySet();
@@ -126,6 +192,14 @@ public class Mutex<K, V> implements Component {
 			}
 
 
+			/**
+			 * Notifies an operation on a key: it wakes the threads that wait on the first mutex of the operation for
+			 * the key whose predicate the value satisfies.
+			 *
+			 * @param operation the operation
+			 * @param key the key
+			 * @param value the value involved in the operation, such as the stored value or the removed value
+			 */
 			public void unlockMutexes(O operation, K key, V value) {
 				Set<Mutex<K, V>> mutexesForPut = getMutexes(operation);
 				if (!mutexesForPut.isEmpty()) {
@@ -152,6 +226,9 @@ public class Mutex<K, V> implements Component {
 				}
 			}
 
+			/**
+			 * Removes all the mutexes, waking the threads that wait on them.
+			 */
 			public void clearMutexes() {
 				for (O key : mutexes.keySet()) {
 					Set<Mutex<K, V>> mutexSet = mutexes.get(key);

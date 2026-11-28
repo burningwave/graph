@@ -28,14 +28,46 @@
  */
 package org.burningwave.graph;
 
+/**
+ * The state of the iteration of a group that iterates over an object, as seen by its functions: each iteration is
+ * executed on a clone of the context of the group ({@link Context#createSymmetricClone()}), which returns the item of
+ * the iteration, its index and its result.
+ */
 public interface IterableObjectSupport {
 
+	/**
+	 * Returns the index of the current iteration.
+	 *
+	 * @return the index, starting from 0, or {@code null} outside an iteration
+	 */
 	public Integer getCurrentIterationIndex();
 
+	/**
+	 * Returns the item of the current iteration: an element of the collection or of the array over which the group
+	 * iterates. For a map, whose items are its entries, it returns the value that {@link java.util.Map#get(Object)}
+	 * returns for the entry.
+	 *
+	 * @param <T> the type of the item
+	 * @return the item, or {@code null} outside an iteration
+	 */
 	public <T> T getCurrentIteratedObject();
 
+	/**
+	 * Sets the result of the current iteration, that is its element of the array where the group stores the results
+	 * ({@link Config#getLoopResult()}).
+	 *
+	 * @param obj the result
+	 * @throws NullPointerException outside an iteration, or if the group does not store the results
+	 */
 	public void setCurrentIterationResult(Object obj);
 
+	/**
+	 * Returns the result of the current iteration, set by {@link #setCurrentIterationResult(Object)}.
+	 *
+	 * @param <T> the type of the result
+	 * @return the result, or {@code null} outside an iteration or if it is not set
+	 * @throws NullPointerException if the group does not store the results
+	 */
 	public <T> T getCurrentIterationResult();
 
 }

@@ -30,10 +30,38 @@ package org.burningwave.graph;
 
 import java.util.function.Predicate;
 
+/**
+ * The waiting for the changes of the values of a context, which lets the functions that run in parallel synchronize:
+ * for example, a function can wait until another one stores a value.
+ */
 public interface ListenableContext {
 
+	/**
+	 * Waits until the value stored with a key satisfies a predicate: if the current value satisfies it, this method
+	 * returns at once, otherwise it waits until a value that satisfies it is stored with the key.
+	 *
+	 * @param <V> the type of the value
+	 * @param key the key
+	 * @param predicate the predicate
+	 * @param timeout the maximum time to wait, in milliseconds, as the only element: {@link Context.Simple} does not
+	 * apply it and waits without a limit
+	 * @return the value stored with the key when the wait ends
+	 * @throws InterruptedException if the thread is interrupted while it waits
+	 */
 	<V> V waitForPut(Object key, Predicate<V> predicate, int... timeout) throws InterruptedException;
 
+	/**
+	 * Waits for the removal of a key: if the current value stored with the key satisfies the predicate, this method
+	 * returns at once, otherwise it waits until the key is removed with a value that satisfies the predicate.
+	 *
+	 * @param <V> the type of the value
+	 * @param key the key
+	 * @param predicate the predicate, tested first on the current value and then on each removed value
+	 * @param timeout the maximum time to wait, in milliseconds, as the only element: {@link Context.Simple} does not
+	 * apply it and waits without a limit
+	 * @return the value stored with the key when the wait ends
+	 * @throws InterruptedException if the thread is interrupted while it waits
+	 */
 	<V> V waitForRemove(Object key, Predicate<V> predicate, int... timeout) throws InterruptedException;
 
 }

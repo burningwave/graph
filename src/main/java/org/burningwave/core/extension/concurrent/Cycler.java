@@ -32,8 +32,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.burningwave.core.Component;
 
+/**
+ * The container of a thread that executes a function again and again until it is terminated.
+ */
 public class Cycler implements Component {
 
+	/**
+	 * A function executed again and again by a {@link Cycler.Thread}, which can terminate the thread through
+	 * {@link #getThread()}.
+	 */
 	public abstract static class Runnable implements java.lang.Runnable, Component{
 		Cycler.Thread thread;
 
@@ -41,15 +48,36 @@ public class Cycler implements Component {
 			this.thread = thread;
 		}
 
+		/**
+		 * Returns the thread that executes this function.
+		 *
+		 * @return the thread, or {@code null} before it is created
+		 */
 		public Cycler.Thread getThread() {
 			return this.thread;
 		}
 	}
 
+	/**
+	 * A thread that executes its function again and again, from {@link #start()} until {@link #terminate()} is called.
+	 */
 	public static class Thread extends java.lang.Thread {
+		/**
+		 * Whether the thread must execute its function again.
+		 */
 		protected final AtomicBoolean continueLoop = new AtomicBoolean();
+		/**
+		 * The function executed by the thread.
+		 */
 		protected Runnable function;
 
+		/**
+		 * Creates a thread and binds it to its function.
+		 *
+		 * @param function the function
+		 * @param name the name of the thread
+		 * @param priority the priority of the thread
+		 */
 		public Thread(Runnable function, String name, int priority) {
 			this.function = function;
 			function.setThread(this);
@@ -57,6 +85,9 @@ public class Cycler implements Component {
 			setPriority(priority);
 		}
 
+		/**
+		 * Terminates the thread when the current execution of its function ends.
+		 */
 		public void terminate() {
 			continueLoop.set(false);
 		}

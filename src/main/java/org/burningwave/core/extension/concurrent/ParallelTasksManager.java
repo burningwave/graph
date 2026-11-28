@@ -41,9 +41,18 @@ import java.util.concurrent.Executors;
 import org.burningwave.core.Component;
 import org.burningwave.core.function.ThrowingRunnable;
 
+/**
+ * Executes tasks in parallel, with at most a given number of threads, and waits for their end.
+ */
 public class ParallelTasksManager implements Component {
 
+	/**
+	 * The futures of the tasks.
+	 */
 	protected Collection<CompletableFuture<Void>> tasks;
+	/**
+	 * The executor of the tasks, created at the first task.
+	 */
 	protected ExecutorService executorService;
 	private int maxParallelTasks;
 
@@ -52,14 +61,30 @@ public class ParallelTasksManager implements Component {
 		this.maxParallelTasks = maxParallelTasks;
 	}
 
+	/**
+	 * Creates a manager that executes the tasks with a pool of a fixed number of threads.
+	 *
+	 * @param maxParallelTasks the number of threads
+	 * @return the new manager
+	 */
 	public static ParallelTasksManager create(int maxParallelTasks) {
 		return new ParallelTasksManager(maxParallelTasks);
 	}
 
+	/**
+	 * Creates a manager that executes the tasks with a pool of a thread for each available processor.
+	 *
+	 * @return the new manager
+	 */
 	public static ParallelTasksManager create() {
 		return new ParallelTasksManager(Runtime.getRuntime().availableProcessors());
 	}
 
+	/**
+	 * Executes a task in background: its exceptions are logged.
+	 *
+	 * @param task the task
+	 */
 	public void execute(ThrowingRunnable<Throwable> task) {
 		if (executorService == null) {
 			this.executorService = Executors.newFixedThreadPool(maxParallelTasks);
@@ -73,6 +98,10 @@ public class ParallelTasksManager implements Component {
 		}, executorService));
 	}
 
+	/**
+	 * Waits for the end of the tasks executed until now. The futures of the ended tasks are not removed: the manager
+	 * keeps them until it is closed.
+	 */
 	public void waitForTasksEnding() {
 		Iterator<CompletableFuture<Void>> iterator = tasks.iterator();
 		Collection<CompletableFuture<Void>> tasks = new ArrayList<>();

@@ -41,6 +41,14 @@ import org.burningwave.core.Component;
 import org.burningwave.core.extension.concurrent.Mutex;
 
 
+/**
+ * The context of the execution of a graph of functions: a container of values, safe for concurrent use, that the
+ * functions share through keys. It also holds the directives that control the execution of the groups
+ * ({@link ControllableContext}) and the state of the current iteration of a group that iterates over an object
+ * ({@link IterableObjectSupport}), and it lets a function wait for the changes of the values
+ * ({@link ListenableContext}). A context is created by {@link Factory#createContext()} or, with getters and setters for
+ * its values, by {@link Factory#createContext(Class...)}.
+ */
 @SuppressWarnings("unchecked")
 public interface Context extends
 	Component,
@@ -50,33 +58,106 @@ public interface Context extends
 	Cleanable,
 	Serializable {
 
+	/**
+	 * The changes of the values of a context that a thread can wait for: {@link #PUT}, the storing of a value, and
+	 * {@code REMOVE}, the removal of a key.
+	 */
 	static enum Operation {
+		/**
+		 * The storing of a value with a key.
+		 */
 		PUT, REMOVE
 	}
 
+	/**
+	 * Returns the value stored with a key.
+	 *
+	 * @param <T> the type of the value
+	 * @param key the key
+	 * @return the value, or {@code null} if there is none or if the context is closed
+	 */
 	public <T> T get(Object key);
 
+	/**
+	 * Removes the values stored with the given keys or, if no key is given, all the values, and notifies the threads
+	 * that wait for the removal
+	 * ({@link ListenableContext#waitForRemove(Object, java.util.function.Predicate, int...)}).
+	 *
+	 * @param keys the keys, or none to remove all the values
+	 * @return this context
+	 */
 	public Context removeAll(Object... keys);
 
+	/**
+	 * Stores a value with a key and notifies the threads that wait for it
+	 * ({@link ListenableContext#waitForPut(Object, java.util.function.Predicate, int...)}). A {@code null} value is not
+	 * stored: the key keeps the value that it has, if any.
+	 *
+	 * @param <K> the type of the key
+	 * @param <V> the type of the value
+	 * @param key the key
+	 * @param value the value
+	 * @return this context
+	 */
 	public <K, V> Context put(K key, V value);
 
+	/**
+	 * Stores all the entries of a map, as {@link #put(Object, Object)} does.
+	 *
+	 * @param inputContainer the map
+	 * @return this context
+	 */
 	public Context putAll(Map<?, ?> inputContainer);
 
+	/**
+	 * Stores all the values and all the directives of another context.
+	 *
+	 * @param input the other context, which must extend {@link Context.Abst}
+	 * @return this context
+	 */
 	public Context putAll(Context input);
 
 	@Override
 	public void close();
 
+	/**
+	 * Creates a context that shares the values, the directives and the waiting threads of this one, but has its own
+	 * state of the iteration: a group that iterates over an object executes each iteration on a clone of its context.
+	 * Closing the clone has no effect.
+	 *
+	 * @return the clone
+	 */
 	public Context createSymmetricClone();
 
+	/**
+	 * The state of an iteration of a group that iterates over an object, which the context of the iteration holds and
+	 * exposes through {@link IterableObjectSupport}.
+	 *
+	 * @param <T> the type of the object over which the group iterates
+	 */
 	static class IterationContext<T> implements Serializable {
 
 		private static final long serialVersionUID = 9013466754089134552L;
 
+		/**
+		 * The object over which the group iterates.
+		 */
 		private T iterableObject;
+		/**
+		 * The results of the iterations, or {@code null}.
+		 */
 		private Object[] loopResult;
+		/**
+		 * The item of the current iteration.
+		 */
 		private Object currentIteratedObject;
+		/**
+		 * The index of the current iteration.
+		 */
 		private Integer index;
+		/**
+		 * The key of the current item: its index or, for a map, the item itself.
+		 */
 		private Object currentIteratedObjectKey;
 
 		private IterationContext(T iterableObject, Object[] loopResult, Object input, Integer index, Object key){
@@ -135,12 +216,27 @@ public interface Context extends
 	}
 
 
+	/**
+	 * The base implementation of a context, which stores the values in a {@link ConcurrentHashMap}.
+	 */
 	static abstract class Abst implements Context {
 		private static final long serialVersionUID = 8260204603417876527L;
 
+		/**
+		 * The values of the context.
+		 */
 		protected Map<Object, Object> container;
+		/**
+		 * The directives of the context, for the name of the group that they target.
+		 */
 		protected Map<String, Directive> executionDirectiveForGroupName;
+		/**
+		 * The state of the current iteration, or {@code null}.
+		 */
 		protected IterationContext<Object> iterationContext;
+		/**
+		 * The manager of the threads that wait for the changes of the values.
+		 */
 		protected Mutex.Manager.ForMap<Operation, Object, Object> mutexManager;
 
 		Abst() {
@@ -173,6 +269,14 @@ public interface Context extends
 		}
 
 
+		/**
+		 * Creates a context that uses the given values, directives and manager of the waiting threads, which other
+		 * contexts can share.
+		 *
+		 * @param container the values
+		 * @param executionDirectiveForGroupName the directives, for the name of the group that they target
+		 * @param mutexManager the manager of the waiting threads
+		 */
 		public Abst(Map<Object, Object> container, Map<String, Directive> executionDirectiveForGroupName,
 				Mutex.Manager.ForMap<Operation, Object, Object> mutexManager) {
 			super();
@@ -298,21 +402,43 @@ public interface Context extends
 		}
 	}
 
+	/**
+	 * The context created by {@link Factory#createContext()}, and the superclass of the contexts created by
+	 * {@link Factory#createContext(Class...)}.
+	 */
 	static class Simple extends Abst  {
 
 		private static final long serialVersionUID = -7459443347382714306L;
+		/**
+		 * The context of which this one is a clone ({@link #createSymmetricClone()}), or {@code null}.
+		 */
 		protected Context parent;
 
 
+		/**
+		 * Creates a context that uses the given values, directives and manager of the waiting threads.
+		 *
+		 * @param container the values
+		 * @param executionDirectiveForGroupName the directives, for the name of the group that they target
+		 * @param mutexManager the manager of the waiting threads
+		 */
 		protected Simple(Map<Object, Object> container, Map<String, Directive> executionDirectiveForGroupName,
 				Mutex.Manager.ForMap<Operation, Object, Object> mutexManager) {
 			super(container, executionDirectiveForGroupName, mutexManager);
 		}
 
+		/**
+		 * Creates an empty context.
+		 */
 		protected Simple() {
 			super();
 		}
 
+		/**
+		 * Creates an empty context.
+		 *
+		 * @return the new context
+		 */
 		public static Context create() {
 			return new Simple();
 		}

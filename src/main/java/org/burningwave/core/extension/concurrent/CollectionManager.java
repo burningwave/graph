@@ -41,6 +41,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.burningwave.core.Component;
 import org.burningwave.core.extension.concurrent.Cycler.Runnable;
 
+/**
+ * Keeps collections of {@link CompletableFuture} clean in background: after {@link #start()}, a group of threads
+ * removes, again and again, the futures that have ended from each collection added with {@link #add(Collection)}, and
+ * drops each collection marked as useless with {@link #markAsUseless(Collection)} after clearing it.
+ *
+ * @param <T> the type of the elements of the collections
+ */
 public class CollectionManager<T> implements Component {
 
 	private ConcurrentHelper concurrentHelper;
@@ -61,10 +68,24 @@ public class CollectionManager<T> implements Component {
 	}
 
 
+	/**
+	 * Creates a manager, whose threads start with {@link #start()}.
+	 *
+	 * @param <T> the type of the elements of the collections
+	 * @param concurrentHelper the helper that removes the futures that have ended and waits between the cycles
+	 * @param threadsGroupName the prefix of the names of the threads, which end with their index in square brackets
+	 * @param threadsNumber the number of threads
+	 * @param threadPriority the priority of the threads
+	 * @param waitInterval the time, in milliseconds, that a thread waits when it has nothing to remove
+	 * @return the new manager
+	 */
 	public static <T> CollectionManager<T> create(ConcurrentHelper concurrentHelper, String threadsGroupName, int threadsNumber, int threadPriority, long waitInterval) {
 		return new CollectionManager<>(concurrentHelper, threadsGroupName, threadsNumber, threadPriority, waitInterval);
 	}
 
+	/**
+	 * Starts the threads of the manager, which clean the collections until {@link #stop()} is called.
+	 */
 	public void start() {
 		this.collectionWrapper = new ConcurrentHashMap<>();
 		this.threadList = new CopyOnWriteArrayList<>();
@@ -107,6 +128,11 @@ public class CollectionManager<T> implements Component {
 		return threadsGroupName + "[" + idx + "]";
 	}
 
+	/**
+	 * Adds a collection to clean, if it is not already managed. Before {@link #start()}, this method does nothing.
+	 *
+	 * @param coll the collection
+	 */
 	public void add(Collection<T> coll) {
 		Optional.ofNullable(collectionWrapper).ifPresent((collectionWrapper) -> {
 			if (!collectionWrapper.containsKey(coll)) {
@@ -119,10 +145,23 @@ public class CollectionManager<T> implements Component {
 		});
 	}
 
+	/**
+	 * Returns the wrapper of a managed collection, whose class is not public.
+	 *
+	 * @param coll the collection
+	 * @return the wrapper, or {@code null} if the collection is not managed
+	 */
 	public CollectionWrapper<T> get(Collection<CompletableFuture<?>> coll) {
 		return collectionWrapper.get(coll);
 	}
 
+	/**
+	 * Marks a collection as useless, so that the threads of the manager clear it and stop managing it. The marking is
+	 * done by a new thread, which retries at intervals until the collection is managed, and ends without marking it if
+	 * it finds no managed collection. Before {@link #start()}, this method does nothing.
+	 *
+	 * @param coll the collection
+	 */
 	public void markAsUseless(Collection<CompletableFuture<?>> coll) {
 		Optional.ofNullable(threadList).ifPresent((threadList) -> {
 			Cycler.Thread thread = new Cycler.Thread(
@@ -148,6 +187,10 @@ public class CollectionManager<T> implements Component {
 		});
 	}
 
+	/**
+	 * Stops managing the collections and terminates the threads of the manager, waiting for their end. The exceptions
+	 * are logged.
+	 */
 	public void stop() {
 		try {
 			finalize();
@@ -174,11 +217,25 @@ public class CollectionManager<T> implements Component {
 		});
 	}
 
+	/**
+	 * The container of the threads of a {@link CollectionManager}.
+	 */
 	public static class Cycler {
 
+		/**
+		 * A thread that adds itself to a collection of threads when it starts running, and removes itself when it ends.
+		 */
 		public static class Thread extends org.burningwave.core.extension.concurrent.Cycler.Thread {
 			private Collection<Thread> threadCollection;
 
+			/**
+			 * Creates a thread.
+			 *
+			 * @param threadCollection the collection where the thread adds itself while it runs
+			 * @param function the function executed again and again by the thread
+			 * @param name the name of the thread
+			 * @param priority the priority of the thread
+			 */
 			public Thread(
 				Collection<Thread> threadCollection,
 				org.burningwave.core.extension.concurrent.Cycler.Runnable function,

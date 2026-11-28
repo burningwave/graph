@@ -66,6 +66,22 @@ import org.burningwave.core.extension.CommandWrapper;
 import org.burningwave.graph.ControllableContext.Directive;
 
 
+/**
+ * Builds the groups of functions from their configurations ({@link Config}) and creates the contexts of their
+ * execution. It keeps the groups that it builds and the contexts that {@link #createContext()} creates, and closes them
+ * when it is closed:
+ * <pre>{@code
+ * Config config = Config.Factory.getInstance().build("graphConfig/main.graph");
+ * Map<String, Object> services = new LinkedHashMap<>();
+ * services.put("service", new Service());
+ * Factory factory = Factory.getInstance();
+ * Functions functions = factory.build(config, services);
+ * Context context = factory.createContext();
+ * functions.executeOn(context);
+ * factory.close(functions);
+ * factory.close(context);
+ * }</pre>
+ */
 public class Factory implements Component {
 	ComponentSupplier componentSupplier;
 	List<Functions> functionList;
@@ -77,14 +93,31 @@ public class Factory implements Component {
 		contextList = new CopyOnWriteArrayList<>();
 	}
 
+	/**
+	 * Creates a factory that uses the components of a component supplier of Burningwave Core.
+	 *
+	 * @param componentSupplier the component supplier
+	 * @return the new factory
+	 */
 	public static Factory create(ComponentSupplier componentSupplier) {
 		return new Factory(componentSupplier);
 	}
 
+	/**
+	 * Returns the factory of a component supplier of Burningwave Core, creating it at the first call.
+	 *
+	 * @param componentSupplier the component supplier
+	 * @return the factory
+	 */
 	public static Factory getOrCreateFrom(ComponentSupplier componentSupplier) {
 		return componentSupplier.getOrCreate(Factory.class, () -> new Factory(componentSupplier));
 	}
 
+	/**
+	 * Returns the factory of the component supplier of Burningwave Core ({@link ComponentSupplier#getInstance()}).
+	 *
+	 * @return the factory
+	 */
 	public static Factory getInstance() {
 		return getOrCreateFrom(ComponentSupplier.getInstance());
 	}
@@ -197,12 +230,28 @@ public class Factory implements Component {
 	}
 
 
+	/**
+	 * Creates an empty context, which this factory closes when it is closed.
+	 *
+	 * @return the new context
+	 */
 	public Context createContext() {
 		Context context = Context.Simple.create();
 		contextList.add(context);
 		return context;
 	}
 
+	/**
+	 * Creates a context that also implements the given interfaces, whose getters and setters read and write the values
+	 * of the context: for example {@code setInputCollection(value)} stores the value with the key
+	 * {@code inputCollection}, and {@code getInputCollection()} returns it; a getter can also start with {@code is}.
+	 * The class of the context, which extends {@link Context.Simple}, is generated at the first call for the same
+	 * interfaces. Unlike the context created by {@link #createContext()}, this one is not closed by this factory.
+	 *
+	 * @param <T> the type of the context
+	 * @param interfaces the interfaces, whose methods are getters and setters
+	 * @return the new context
+	 */
 	@SuppressWarnings("unchecked")
 	public <T> T createContext(Class<?>... interfaces) {
 		ClassFactory classFactory = componentSupplier.getClassFactory();
@@ -268,6 +317,19 @@ public class Factory implements Component {
 	}
 
 
+	/**
+	 * Builds the group of functions of a configuration, with its nested groups and its functions, and keeps it so as to
+	 * close it when this factory is closed. The objects whose methods are named with {@code #} in the configuration
+	 * ({@link Config#getMethod()}) are searched by name in the bean containers, in their order: a container can be a
+	 * {@link Map}, whose keys are the names, or an {@code ApplicationContext} of Spring, whose {@code getBean(String)}
+	 * method is called; any other container requires Spring in the class path.
+	 *
+	 * @param config the configuration
+	 * @param beanContainers the bean containers
+	 * @return the group
+	 * @throws Throwable if a class or a method of the configuration cannot be found or bound to the group, or if an
+	 * object cannot be created
+	 */
 	public Functions build(Config config, Object... beanContainers) throws Throwable {
 		Functions functions = buildFunctions(config, beanContainers);
 		functionList.add(functions);
@@ -376,6 +438,11 @@ public class Factory implements Component {
 		return functions;
 	}
 
+	/**
+	 * Closes the given groups of functions and stops keeping them.
+	 *
+	 * @param functions the groups
+	 */
 	public void close(Functions... functions) {
 		for (Functions function : functions) {
 			function.close();
@@ -383,6 +450,11 @@ public class Factory implements Component {
 		}
 	}
 
+	/**
+	 * Closes the given contexts and stops keeping them.
+	 *
+	 * @param contextes the contexts, which must implement {@link Context}
+	 */
 	public void close(Object... contextes) {
 		for (Object context : contextes) {
 			((Context)context).close();

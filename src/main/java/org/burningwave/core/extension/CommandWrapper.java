@@ -30,16 +30,55 @@ package org.burningwave.core.extension;
 
 import org.burningwave.core.Component;
 
+/**
+ * A command, that is a functional interface such as a {@link java.util.function.Function} or a
+ * {@link java.lang.Runnable}, wrapped together with its target object so that it can be executed on an input through
+ * {@link #executeOn(Object)}.
+ *
+ * @param <T> the type of the target object
+ * @param <C> the type of the command
+ * @param <I> the type of the input
+ * @param <O> the type of the output
+ */
 public abstract class CommandWrapper<T, C, I, O>  implements Component {
 	C command;
 	T target;
 
+	/**
+	 * Returns the target object of the command.
+	 *
+	 * @return the target object
+	 */
 	public T getTarget() {
 		return target;
 	}
 
+	/**
+	 * Executes the command on an input. A command that returns a value, such as a {@link java.util.function.Function}
+	 * or a {@link java.util.function.Supplier}, returns it; any other command returns the input.
+	 *
+	 * @param data the input
+	 * @return the output
+	 */
 	public abstract O executeOn(I data);
 
+	/**
+	 * Wraps a command, choosing the wrapper by the type of the command: {@link java.lang.Runnable},
+	 * {@link java.util.function.Predicate}, {@link java.util.function.BiPredicate},
+	 * {@link java.util.function.Consumer}, {@link java.util.function.BiConsumer}, {@link java.util.function.Supplier},
+	 * {@link java.util.function.Function} or {@link java.util.function.BiFunction}. The two-argument commands receive
+	 * the target object and the input.
+	 *
+	 * @param <T> the type of the target object
+	 * @param <F> the type of the command
+	 * @param <I> the type of the input
+	 * @param <O> the type of the output
+	 * @param <W> the type of the wrapper
+	 * @param functionInterface the command
+	 * @param instance the target object
+	 * @return the wrapper, or {@code null} if the command is of none of those types
+	 * @throws Throwable not thrown by this method, which only declares it
+	 */
 	@SuppressWarnings("unchecked")
 	public static <T, F, I, O, W extends CommandWrapper<T, F ,I, O>> W create(
 		F functionInterface, T instance) throws Throwable {

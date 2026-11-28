@@ -35,12 +35,25 @@ import java.util.Map;
 import org.burningwave.core.Component;
 
 
+/**
+ * Associations between objects: for each left object, a map from a second object to the associated object.
+ *
+ * @param <A> the type of the left objects
+ * @param <B> the type of the second objects
+ * @param <C> the type of the associated objects
+ */
 public class ObjectAssociations<A, B, C> implements Component, Serializable {
 
 	private static final long serialVersionUID = -8746196679726732982L;
 
+	/**
+	 * The associations, for each left object.
+	 */
 	private java.util.Map<A, Map<B, C>> associations;
 
+	/**
+	 * Creates an empty set of associations.
+	 */
 	public ObjectAssociations() {
 		associations = new LinkedHashMap<>();
 	}
@@ -50,11 +63,24 @@ public class ObjectAssociations<A, B, C> implements Component, Serializable {
 		associations.clear();
 	}
 
+	/**
+	 * Returns the object associated with a left object and a second object.
+	 *
+	 * @param a the left object
+	 * @param b the second object
+	 * @return the associated object, or {@code null}
+	 */
 	public C getRightAssociationFor(A a, B b) {
 		java.util.Map<B, C> rightAssociations = getRightAssociationsFor(a);
 		return rightAssociations.get(b);
 	}
 
+	/**
+	 * Returns the associations of a left object, creating an empty map for it if there is none.
+	 *
+	 * @param a the left object
+	 * @return the map from the second objects to the associated objects
+	 */
 	public java.util.Map<B, C> getRightAssociationsFor(A a) {
 		java.util.Map<B, C> rightAssociations = associations.get(a);
 		if (rightAssociations == null) {
@@ -69,6 +95,13 @@ public class ObjectAssociations<A, B, C> implements Component, Serializable {
 		return rightAssociations;
 	}
 
+	/**
+	 * Associates an object with a left object and a second object, unless an object is already associated with them.
+	 *
+	 * @param a the left object
+	 * @param b the second object
+	 * @param c the object to associate
+	 */
 	public void addRightAssociation(A a, B b, C c) {
 		java.util.Map<B, C> rightAssociations = getRightAssociationsFor(a);
 		C associatedObj = rightAssociations.get(b);

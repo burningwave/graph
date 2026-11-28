@@ -32,10 +32,24 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.function.Predicate;
 
+/**
+ * An item that contains other elements, in the order in which they are added and without duplicates.
+ *
+ * @param <T> the type of the elements
+ */
 public class Group<T> extends Item {
+	/**
+	 * The elements of the group.
+	 */
 	protected Collection<T> elements = new LinkedHashSet<>();
 
 
+	/**
+	 * Adds an element to the group and, if it is an {@link Item}, makes the group its parent.
+	 *
+	 * @param element the element
+	 * @return this group
+	 */
 	public Group<T> add(T element) {
 		elements.add(element);
 		if (element instanceof Item) {
@@ -44,11 +58,25 @@ public class Group<T> extends Item {
 		return this;
 	}
 
+	/**
+	 * Returns the first element that is an item whose name matches a regular expression.
+	 *
+	 * @param <I> the type of the element
+	 * @param name the regular expression
+	 * @return the element, or {@code null} if no element matches
+	 */
 	public <I extends Item> I get(String name) {
 		return get((item) -> (item instanceof Item && ((Item)item).getName().matches(name)));
 
 	}
 
+	/**
+	 * Returns the first element that satisfies a predicate.
+	 *
+	 * @param <I> the type of the element
+	 * @param predicate the predicate
+	 * @return the element, or {@code null} if no element satisfies it
+	 */
 	@SuppressWarnings("unchecked")
 	public <I> I get(Predicate<I> predicate) {
 		return (I)elements.stream().filter(item ->

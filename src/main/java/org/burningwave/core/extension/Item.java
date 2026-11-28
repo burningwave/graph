@@ -31,19 +31,44 @@ package org.burningwave.core.extension;
 import org.burningwave.core.Component;
 import org.burningwave.core.ManagedLogger;
 
+/**
+ * A named element, which can belong to a {@link Group}.
+ */
 public abstract class Item implements Component, ManagedLogger {
+	/**
+	 * The name of the item.
+	 */
 	protected String name;
+	/**
+	 * The group that contains the item, or {@code null}.
+	 */
 	protected Item parent;
 
 
+	/**
+	 * Returns the name of the item.
+	 *
+	 * @return the name, or {@code null}
+	 */
 	public String getName() {
 		return name;
 	}
 
+	/**
+	 * Sets the name of the item.
+	 *
+	 * @param name the name
+	 */
 	public void setName(String name) {
 		this.name = name;
 	}
 
+	/**
+	 * Returns the group that contains the item, set when the item is added to it ({@link Group#add(Object)}).
+	 *
+	 * @param <T> the type of the group
+	 * @return the group, or {@code null}
+	 */
 	@SuppressWarnings("unchecked")
 	public <T extends Item> T getParent() {
 		return (T)this.parent;

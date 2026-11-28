@@ -36,14 +36,27 @@ import java.util.concurrent.CompletableFuture;
 
 import org.burningwave.core.Component;
 
+/**
+ * Helper methods for the futures of {@link CompletableFuture} and for the waiting of the threads.
+ */
 public class ConcurrentHelper implements Component {
 
 	private ConcurrentHelper() {}
 
+	/**
+	 * Creates a helper.
+	 *
+	 * @return the new helper
+	 */
 	public static ConcurrentHelper create() {
 		return new ConcurrentHelper();
 	}
 
+	/**
+	 * Waits for the end of the given futures, skipping the {@code null} elements.
+	 *
+	 * @param completableFutures the futures
+	 */
 	protected void joinAll(CompletableFuture<?>... completableFutures) {
 		for (CompletableFuture<?> completableFuture : completableFutures) {
 			if (completableFuture != null) {
@@ -52,6 +65,13 @@ public class ConcurrentHelper implements Component {
 		}
 	}
 
+	/**
+	 * Removes from a collection the futures that have ended, normally, exceptionally or because they were cancelled.
+	 *
+	 * @param completableFutureList the collection, which must allow the removal while it is iterated, such as a
+	 * {@link java.util.concurrent.CopyOnWriteArrayList}
+	 * @return {@code true} if at least one future was removed
+	 */
 	public boolean removeAllTerminated(Collection<CompletableFuture<?>> completableFutureList) {
 		Iterator<CompletableFuture<?>> itr = completableFutureList.iterator();
 		boolean removed = false;
@@ -66,6 +86,12 @@ public class ConcurrentHelper implements Component {
 	}
 
 
+	/**
+	 * Makes the current thread sleep for a time: if the thread is interrupted, the exception is logged and the method
+	 * returns.
+	 *
+	 * @param interval the time, in milliseconds
+	 */
 	public void waitFor(long interval) {
 		try {
 			Thread.sleep(interval);

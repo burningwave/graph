@@ -52,7 +52,17 @@ import org.burningwave.core.iterable.IterableObjectHelper;
 import org.burningwave.graph.ControllableContext.Directive;
 
 
+/**
+ * A group of functions, built from a configuration by {@link Factory#build(Config, Object...)}: each function wraps a
+ * method or a nested group ({@link CommandWrapper}). This class executes the functions one after another on the same
+ * context; {@link Functions.Async} executes them in parallel, {@link Functions.ForCollection} executes them for each
+ * item of an object, and {@link Functions.ForCollection.Async} executes those iterations in parallel.
+ */
 public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
+	/**
+	 * The directives that this group stores in the context when one of its functions throws an exception, for the name
+	 * of the group that they target.
+	 */
 	protected Map<String, Directive> onException;
 
 	Functions() {
@@ -77,6 +87,16 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 	}
 
 
+	/**
+	 * Executes the functions of this group one after another, each one on the context returned by the previous one: a
+	 * function whose method returns a value passes that value to the next function instead of the context, so such a
+	 * method should return the context that it receives. If a function throws an exception, this group logs it, stores
+	 * in the context its directives for exceptions ({@link Config#getOnException()}) and goes on. After each function,
+	 * if the context holds the directive {@link ControllableContext.Directive.Functions#STOP_PROCESSING} for this
+	 * group, the group removes it and stops.
+	 *
+	 * @param object the context of the execution, a {@link Context}
+	 */
 	public void executeOn(Object object) {
 		Context context = (Context)object;
 		ManagedLoggerRepository.logDebug(getClass()::getName, "Start executing functions group {}", getName());
@@ -96,6 +116,13 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 		ManagedLoggerRepository.logDebug(getClass()::getName, "End executing functions group {}", getName());
 	}
 
+	/**
+	 * Returns the handler of the exceptions of the functions executed asynchronously: it logs the cause of the
+	 * exception and stores in the context the directives of this group for exceptions.
+	 *
+	 * @param context the context of the execution
+	 * @return the handler, which returns {@code null}
+	 */
 	protected Function<Throwable, Void> getExceptionHandlingFunction(Context context) {
 		return (exc) -> {
 			Optional.ofNullable(exc).ifPresent((exception) -> {
@@ -109,7 +136,17 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 	}
 
 
+	/**
+	 * A group that executes all its functions in parallel on the same context, with its executor or, without it, with
+	 * the common pool of {@link java.util.concurrent.ForkJoinPool}, and waits for their end. After starting each
+	 * function, if the context holds the directive {@link ControllableContext.Directive.Functions#STOP_PROCESSING} for
+	 * this group, the group removes it and does not start the next functions. The values returned by the functions are
+	 * ignored, and their exceptions are handled by {@link #getExceptionHandlingFunction(Context)}.
+	 */
 	public static class Async extends Functions {
+		/**
+		 * The executor of the functions, or {@code null} for the common pool.
+		 */
 		protected ExecutorService executor;
 
 		private Async(
@@ -121,6 +158,15 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 			this.executor = executor;
 		}
 
+		/**
+		 * Creates a group that executes its functions with the common pool of
+		 * {@link java.util.concurrent.ForkJoinPool}.
+		 *
+		 * @param byFieldOrByMethodPropertyAccessor not used
+		 * @param byMethodOrByFieldPropertyAccessor not used
+		 * @param iterableObjectHelper not used
+		 * @return the new group
+		 */
 		public static Functions.Async create(
 			FieldAccessor byFieldOrByMethodPropertyAccessor,
 			FieldAccessor byMethodOrByFieldPropertyAccessor,
@@ -129,6 +175,16 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 			return new Async(byFieldOrByMethodPropertyAccessor, byMethodOrByFieldPropertyAccessor, iterableObjectHelper, null);
 		}
 
+		/**
+		 * Creates a group that executes its functions with the given executor, which is shut down when the group is
+		 * closed.
+		 *
+		 * @param byFieldOrByMethodPropertyAccessor not used
+		 * @param byMethodOrByFieldPropertyAccessor not used
+		 * @param iterableObjectHelper not used
+		 * @param executor the executor, or {@code null} for the common pool
+		 * @return the new group
+		 */
 		public static Functions.Async create(
 				FieldAccessor byFieldOrByMethodPropertyAccessor,
 				FieldAccessor byMethodOrByFieldPropertyAccessor,
@@ -137,6 +193,16 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 			return new Async(byFieldOrByMethodPropertyAccessor, byMethodOrByFieldPropertyAccessor, iterableObjectHelper, executor);
 		}
 
+		/**
+		 * Creates a group that executes its functions with a new pool of a fixed number of threads, which is shut down
+		 * when the group is closed.
+		 *
+		 * @param byFieldOrByMethodPropertyAccessor not used
+		 * @param byMethodOrByFieldPropertyAccessor not used
+		 * @param iterableObjectHelper not used
+		 * @param threadsNumber the number of threads
+		 * @return the new group
+		 */
 		public static Functions.Async create(
 				FieldAccessor byFieldOrByMethodPropertyAccessor,
 				FieldAccessor byMethodOrByFieldPropertyAccessor,
@@ -180,8 +246,24 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 		}
 	}
 
+	/**
+	 * A group that iterates over an object of the context, a collection or an array, and executes its functions one
+	 * after another for each item, on a clone of the context ({@link Context#createSymmetricClone()}) that holds the
+	 * item, its index and its result ({@link IterableObjectSupport}). If the group stores the results
+	 * ({@link Config#getLoopResult()}), it first stores in the context an array with an element for each item. After
+	 * each function, the directive {@link ControllableContext.Directive.Functions#STOP_PROCESSING} for this group stops
+	 * the functions of the current item; after each item, the directive
+	 * {@link ControllableContext.Directive.Functions.ForCollection#STOP_ITERATION} stops the iteration. This group does
+	 * not handle the exceptions of its functions: an exception stops the iteration and is thrown by
+	 * {@link #executeOn(Object)}.
+	 *
+	 * @param <T> the type of the items
+	 */
 	public static class ForCollection<T> extends Functions {
 
+		/**
+		 * The operations that read the object over which the group iterates and prepare the context of each iteration.
+		 */
 		protected AlgorithmsSupplier algorithmsSupplier;
 
 		private ForCollection(AlgorithmsSupplier algorithmsSupplier) {
@@ -189,6 +271,16 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 			this.algorithmsSupplier = algorithmsSupplier;
 		}
 
+		/**
+		 * Creates a group that uses the given operations.
+		 *
+		 * @param <T> the type of the items
+		 * @param byFieldOrByMethodPropertyAccessor not used
+		 * @param byMethodOrByFieldPropertyAccessor not used
+		 * @param iterableObjectHelper not used
+		 * @param algorithmsSupplier the operations
+		 * @return the new group
+		 */
 		protected static <T> Functions.ForCollection<T> create(
 				FieldAccessor byFieldOrByMethodPropertyAccessor,
 				FieldAccessor byMethodOrByFieldPropertyAccessor,
@@ -197,6 +289,19 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 			return new Functions.ForCollection<>(algorithmsSupplier);
 		}
 
+		/**
+		 * Creates a group that iterates over the object at a path of the context.
+		 *
+		 * @param <T> the type of the items
+		 * @param byFieldOrByMethodPropertyAccessor not used
+		 * @param byMethodOrByFieldPropertyAccessor the accessor that reads and writes the values at the paths of the
+		 * context
+		 * @param iterableObjectHelper the helper that iterates over the object and counts its items
+		 * @param iterableObjectContextKey the path of the object, in the form read from the context, for example
+		 * {@code container[persons]} (see {@link Config#getIterableObject()})
+		 * @param loopResultContextKey the path where the group stores the results, or {@code null}
+		 * @return the new group
+		 */
 		public static <T> Functions.ForCollection<T> create(
 				FieldAccessor byFieldOrByMethodPropertyAccessor,
 				FieldAccessor byMethodOrByFieldPropertyAccessor,
@@ -334,7 +439,20 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 			}
 		}
 
+		/**
+		 * A group that iterates over an object of the context as {@link Functions.ForCollection} does, but executes the
+		 * iterations in parallel, with its executor or, without it, with the common pool of
+		 * {@link java.util.concurrent.ForkJoinPool}, and waits for their end. The directive
+		 * {@link ControllableContext.Directive.Functions.ForCollection#STOP_ITERATION} is checked after starting each
+		 * iteration, and the exceptions of the iterations are handled by
+		 * {@link #getExceptionHandlingFunction(Context)}.
+		 *
+		 * @param <T> the type of the items
+		 */
 		public static class Async<T> extends Functions.ForCollection<T> {
+			/**
+			 * The executor of the iterations, or {@code null} for the common pool.
+			 */
 			protected ExecutorService executor;
 
 			private Async(
@@ -344,12 +462,35 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 				this.executor = executor;
 			}
 
+			/**
+			 * Creates a group that uses the given operations and executor.
+			 *
+			 * @param <T> the type of the items
+			 * @param algorithmsSupplier the operations
+			 * @param executor the executor, or {@code null} for the common pool
+			 * @return the new group
+			 */
 			protected static <T> ForCollection.Async<T> create(
 					AlgorithmsSupplier algorithmsSupplier,
 					ExecutorService executor) {
 				return new ForCollection.Async<>(algorithmsSupplier, executor);
 			}
 
+			/**
+			 * Creates a group that iterates over the object at a path of the context with the given executor, which is
+			 * shut down when the group is closed.
+			 *
+			 * @param <T> the type of the items
+			 * @param byFieldOrByMethodPropertyAccessor not used
+			 * @param byMethodOrByFieldPropertyAccessor the accessor that reads and writes the values at the paths of
+			 * the context
+			 * @param iterableObjectHelper the helper that iterates over the object and counts its items
+			 * @param iterableObjectContextKey the path of the object, in the form read from the context (see
+			 * {@link Config#getIterableObject()})
+			 * @param loopResultContextKey the path where the group stores the results, or {@code null}
+			 * @param executor the executor, or {@code null} for the common pool
+			 * @return the new group
+			 */
 			public static <T> ForCollection.Async<T> create(
 					FieldAccessor byFieldOrByMethodPropertyAccessor,
 					FieldAccessor byMethodOrByFieldPropertyAccessor,
@@ -365,6 +506,20 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 				);
 			}
 
+			/**
+			 * Creates a group that iterates over the object at a path of the context with the common pool of
+			 * {@link java.util.concurrent.ForkJoinPool}.
+			 *
+			 * @param <T> the type of the items
+			 * @param byFieldOrByMethodPropertyAccessor not used
+			 * @param byMethodOrByFieldPropertyAccessor the accessor that reads and writes the values at the paths of
+			 * the context
+			 * @param iterableObjectHelper the helper that iterates over the object and counts its items
+			 * @param collectionContextKey the path of the object, in the form read from the context (see
+			 * {@link Config#getIterableObject()})
+			 * @param loopResultContextKey the path where the group stores the results, or {@code null}
+			 * @return the new group
+			 */
 			public static <T> ForCollection.Async<T> create(
 					FieldAccessor byFieldOrByMethodPropertyAccessor,
 					FieldAccessor byMethodOrByFieldPropertyAccessor,
@@ -374,6 +529,21 @@ public class Functions extends Group<CommandWrapper<?, ?, Context, Context>> {
 				return create(byFieldOrByMethodPropertyAccessor, byMethodOrByFieldPropertyAccessor, iterableObjectHelper, collectionContextKey, loopResultContextKey, (ExecutorService)null);
 			}
 
+			/**
+			 * Creates a group that iterates over the object at a path of the context with a new pool of a fixed number
+			 * of threads, which is shut down when the group is closed.
+			 *
+			 * @param <T> the type of the items
+			 * @param byFieldOrByMethodPropertyAccessor not used
+			 * @param byMethodOrByFieldPropertyAccessor the accessor that reads and writes the values at the paths of
+			 * the context
+			 * @param iterableObjectHelper the helper that iterates over the object and counts its items
+			 * @param collectionContextKey the path of the object, in the form read from the context (see
+			 * {@link Config#getIterableObject()})
+			 * @param loopResultContextKey the path where the group stores the results, or {@code null}
+			 * @param threadsNumber the number of threads
+			 * @return the new group
+			 */
 			public static <T> ForCollection.Async<T> create(
 					FieldAccessor byFieldOrByMethodPropertyAccessor,
 					FieldAccessor byMethodOrByFieldPropertyAccessor,
