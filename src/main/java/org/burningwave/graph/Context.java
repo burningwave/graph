@@ -66,7 +66,11 @@ public interface Context extends
 		/**
 		 * The storing of a value with a key.
 		 */
-		PUT, REMOVE
+		PUT,
+		/**
+		 * The removal of a key.
+		 */
+		REMOVE
 	}
 
 	/**
