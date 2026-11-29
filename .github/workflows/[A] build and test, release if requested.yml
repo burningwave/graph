@@ -11,6 +11,8 @@ on:
       - "**.graph"
       - "**.properties"
       - "**.xml"
+      - "**.yml"
+      - "**.yaml"
 
 jobs:
     
